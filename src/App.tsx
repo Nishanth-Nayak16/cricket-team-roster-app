@@ -169,6 +169,7 @@ function App() {
   const [assignTeamId, setAssignTeamId] = useState<string>(state.teams[0]?.id ?? 'SGS');
   const [compactView, setCompactView] = useState<boolean>(true);
   const [editingTeams, setEditingTeams] = useState<Record<string, boolean>>({});
+  const [completedEditTeams, setCompletedEditTeams] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string>('');
 
   useEffect(() => {
@@ -601,6 +602,22 @@ function App() {
             {activeTeams.map((team) => {
               const q = search.trim().toLowerCase();
               const isEditingTeam = !!editingTeams[team.id];
+              const allFieldsFilled =
+                team.members.length > 0 &&
+                team.members.every(
+                  (m) =>
+                    m.phone.trim() !== '' &&
+                    m.jerseyName.trim() !== '' &&
+                    m.jerseyNumber.trim() !== ''
+                );
+              const canExportTeamCsv = !!completedEditTeams[team.id] && allFieldsFilled;
+              const missingFieldsCount = team.members.filter(
+                (m) =>
+                  m.phone.trim() === '' ||
+                  m.jerseyName.trim() === '' ||
+                  m.jerseyNumber.trim() === ''
+              ).length;
+
               const filteredMembers = team.members.filter(
                 (m) =>
                   !q ||
@@ -621,31 +638,63 @@ function App() {
                 seenNumbers.add(num);
               });
 
+              function handleToggleTeamEdit() {
+                if (!isEditingTeam) {
+                  setEditingTeams((prev) => ({ ...prev, [team.id]: true }));
+                  return;
+                }
+                if (!allFieldsFilled) {
+                  setCompletedEditTeams((prev) => ({ ...prev, [team.id]: false }));
+                  setToast(
+                    `Fill all fields (phone, jersey name & number) for ${team.name} before finishing (${missingFieldsCount} member(s) incomplete).`
+                  );
+                  return;
+                }
+                setEditingTeams((prev) => ({ ...prev, [team.id]: false }));
+                setCompletedEditTeams((prev) => ({ ...prev, [team.id]: true }));
+                setToast(`${team.name} details complete — CSV export unlocked.`);
+              }
+
               return (
                 <Paper key={team.id} sx={{ p: { xs: 1.75, md: 2.25 }, borderRadius: 3 }}>
                   <Stack
                     direction="row"
                     justifyContent="space-between"
                     alignItems="center"
+                    flexWrap="wrap"
                     gap={1}
                     sx={{ mb: 1.5 }}
                   >
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                       <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={800}>
                         {team.name}
                       </Typography>
                       <Chip size="small" label={`${filteredMembers.length} Players`} />
+                      {allFieldsFilled && (
+                        <Chip size="small" color="success" variant="outlined" label="All Fields Filled" />
+                      )}
                     </Stack>
-                    <Button
-                      size="small"
-                      variant={isEditingTeam ? 'contained' : 'outlined'}
-                      color={isEditingTeam ? 'success' : 'primary'}
-                      onClick={() =>
-                        setEditingTeams((prev) => ({ ...prev, [team.id]: !prev[team.id] }))
-                      }
-                    >
-                      {isEditingTeam ? 'Done' : 'Edit'}
-                    </Button>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      {canExportTeamCsv && (
+                        <Button
+                          size="small"
+                          variant="contained"
+                          color="secondary"
+                          startIcon={<DownloadRoundedIcon />}
+                          onClick={() => exportTeamCsv(team)}
+                        >
+                          Export CSV
+                        </Button>
+                      )}
+                      <Button
+                        size="small"
+                        variant={isEditingTeam ? 'contained' : 'outlined'}
+                        color={isEditingTeam ? 'success' : 'primary'}
+                        onClick={handleToggleTeamEdit}
+                      >
+                        {isEditingTeam ? 'Done' : 'Edit'}
+                      </Button>
+                    </Stack>
                   </Stack>
 
                   {isEditingTeam && isMobile ? (
