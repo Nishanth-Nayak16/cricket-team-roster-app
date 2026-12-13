@@ -657,7 +657,7 @@ function App() {
                   safeStr(m.jerseyName).toLowerCase().includes(q) ||
                   safeStr(m.jerseyNumber).toLowerCase().includes(q) ||
                   safeStr(m.jerseySize).toLowerCase().includes(q) ||
-                  teasafeStr(m.name).toLowerCase().includes(q)
+                  safeStr(m.name).toLowerCase().includes(q)
               );
 
 
