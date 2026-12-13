@@ -167,7 +167,8 @@ function App() {
   const [resetOpen, setResetOpen] = useState<boolean>(false);
   const [assignPlayerId, setAssignPlayerId] = useState<string>('');
   const [assignTeamId, setAssignTeamId] = useState<string>(state.teams[0]?.id ?? 'SGS');
-  const [compactView, setCompactView] = useState<boolean>(false);
+  const [compactView, setCompactView] = useState<boolean>(true);
+  const [editingTeams, setEditingTeams] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string>('');
 
   useEffect(() => {
@@ -401,7 +402,7 @@ function App() {
                 '&:hover': { bgcolor: compactView ? '#f0b854' : 'rgba(255,255,255,0.08)' }
               }}
             >
-              {compactView ? 'View: Team & Category' : 'Team & Category View'}
+              {compactView ? 'Team View (Default)' : 'Show Team View'}
             </Button>
             <Button
               color="inherit"
@@ -524,7 +525,7 @@ function App() {
                 onClick={() => setCompactView((v) => !v)}
                 sx={{ whiteSpace: 'nowrap', py: isMobile ? 1 : undefined }}
               >
-                {compactView ? 'Full Jersey Editor' : 'Team · Player · Category'}
+                {compactView ? 'Show All Jersey Editor' : 'Team · Player · Category'}
               </Button>
               <Button
                 size="small"
@@ -594,18 +595,31 @@ function App() {
           )}
         </Paper>
 
-        {/* Compact View: Team Name, Player & Category Only */}
+        {/* Default Team View: Team Name, Player & Category, with Per-Team Edit Toggle */}
         {compactView ? (
           <Stack spacing={2}>
             {activeTeams.map((team) => {
               const q = search.trim().toLowerCase();
+              const isEditingTeam = !!editingTeams[team.id];
               const filteredMembers = team.members.filter(
                 (m) =>
                   !q ||
                   m.name.toLowerCase().includes(q) ||
                   m.category.toLowerCase().includes(q) ||
+                  m.phone.toLowerCase().includes(q) ||
+                  m.jerseyName.toLowerCase().includes(q) ||
+                  m.jerseyNumber.toLowerCase().includes(q) ||
                   team.name.toLowerCase().includes(q)
               );
+
+              const duplicateNumbers = new Set<string>();
+              const seenNumbers = new Set<string>();
+              team.members.forEach((m) => {
+                const num = m.jerseyNumber.trim();
+                if (!num) return;
+                if (seenNumbers.has(num)) duplicateNumbers.add(num);
+                seenNumbers.add(num);
+              });
 
               return (
                 <Paper key={team.id} sx={{ p: { xs: 1.75, md: 2.25 }, borderRadius: 3 }}>
@@ -613,49 +627,193 @@ function App() {
                     direction="row"
                     justifyContent="space-between"
                     alignItems="center"
+                    gap={1}
                     sx={{ mb: 1.5 }}
                   >
-                    <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={800}>
-                      {team.name}
-                    </Typography>
-                    <Chip size="small" label={`${filteredMembers.length} Players`} />
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={800}>
+                        {team.name}
+                      </Typography>
+                      <Chip size="small" label={`${filteredMembers.length} Players`} />
+                    </Stack>
+                    <Button
+                      size="small"
+                      variant={isEditingTeam ? 'contained' : 'outlined'}
+                      color={isEditingTeam ? 'success' : 'primary'}
+                      onClick={() =>
+                        setEditingTeams((prev) => ({ ...prev, [team.id]: !prev[team.id] }))
+                      }
+                    >
+                      {isEditingTeam ? 'Done' : 'Edit'}
+                    </Button>
                   </Stack>
 
-                  <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-                    <Table size="small">
-                      <TableHead sx={{ bgcolor: '#f5f7fb' }}>
-                        <TableRow>
-                          <TableCell sx={{ fontWeight: 800 }}>Player</TableCell>
-                          <TableCell sx={{ fontWeight: 800 }}>Category</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {filteredMembers.map((m) => (
-                          <TableRow key={m.id}>
-                            <TableCell>
-                              <Typography fontWeight={700}>{m.name}</Typography>
-                            </TableCell>
-                            <TableCell>
-                              <Chip
-                                size="small"
-                                variant="outlined"
-                                label={m.isIcon ? 'All-rounder' : m.category}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                        {!filteredMembers.length && (
+                  {isEditingTeam && isMobile ? (
+                    <Stack spacing={1.25}>
+                      {filteredMembers.map((m) => {
+                        const isDupNum =
+                          m.jerseyNumber.trim() !== '' &&
+                          duplicateNumbers.has(m.jerseyNumber.trim());
+                        return (
+                          <Card key={m.id} variant="outlined" sx={{ borderRadius: 2 }}>
+                            <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                              <Stack
+                                direction="row"
+                                justifyContent="space-between"
+                                alignItems="center"
+                                sx={{ mb: 1 }}
+                              >
+                                <Typography fontWeight={800}>{m.name}</Typography>
+                                <Chip
+                                  size="small"
+                                  variant="outlined"
+                                  label={m.isIcon ? 'All-rounder' : m.category}
+                                />
+                              </Stack>
+                              <Stack spacing={1}>
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  label="Phone Number"
+                                  value={m.phone}
+                                  onChange={(e) =>
+                                    updateMemberField(team.id, m.id, 'phone', e.target.value)
+                                  }
+                                />
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  label="Name on Jersey"
+                                  value={m.jerseyName}
+                                  onChange={(e) =>
+                                    updateMemberField(
+                                      team.id,
+                                      m.id,
+                                      'jerseyName',
+                                      e.target.value.toUpperCase()
+                                    )
+                                  }
+                                />
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  label="Number on Jersey"
+                                  error={isDupNum}
+                                  helperText={isDupNum ? 'Duplicate #' : ''}
+                                  value={m.jerseyNumber}
+                                  onChange={(e) =>
+                                    updateMemberField(
+                                      team.id,
+                                      m.id,
+                                      'jerseyNumber',
+                                      e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+                                    )
+                                  }
+                                />
+                              </Stack>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </Stack>
+                  ) : (
+                    <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+                      <Table size="small">
+                        <TableHead sx={{ bgcolor: '#f5f7fb' }}>
                           <TableRow>
-                            <TableCell colSpan={2} align="center" sx={{ py: 2.5 }}>
-                              <Typography variant="body2" color="text.secondary">
-                                No matching players.
-                              </Typography>
-                            </TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>Player</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>Category</TableCell>
+                            {isEditingTeam && (
+                              <>
+                                <TableCell sx={{ fontWeight: 800 }}>Phone Number</TableCell>
+                                <TableCell sx={{ fontWeight: 800 }}>Name on Jersey</TableCell>
+                                <TableCell sx={{ fontWeight: 800 }}>Number on Jersey</TableCell>
+                              </>
+                            )}
                           </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
+                        </TableHead>
+                        <TableBody>
+                          {filteredMembers.map((m) => {
+                            const isDupNum =
+                              m.jerseyNumber.trim() !== '' &&
+                              duplicateNumbers.has(m.jerseyNumber.trim());
+                            return (
+                              <TableRow key={m.id}>
+                                <TableCell>
+                                  <Typography fontWeight={700}>{m.name}</Typography>
+                                </TableCell>
+                                <TableCell>
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={m.isIcon ? 'All-rounder' : m.category}
+                                  />
+                                </TableCell>
+                                {isEditingTeam && (
+                                  <>
+                                    <TableCell>
+                                      <TextField
+                                        size="small"
+                                        fullWidth
+                                        placeholder="Phone"
+                                        value={m.phone}
+                                        onChange={(e) =>
+                                          updateMemberField(team.id, m.id, 'phone', e.target.value)
+                                        }
+                                      />
+                                    </TableCell>
+                                    <TableCell>
+                                      <TextField
+                                        size="small"
+                                        fullWidth
+                                        placeholder="JERSEY NAME"
+                                        value={m.jerseyName}
+                                        onChange={(e) =>
+                                          updateMemberField(
+                                            team.id,
+                                            m.id,
+                                            'jerseyName',
+                                            e.target.value.toUpperCase()
+                                          )
+                                        }
+                                      />
+                                    </TableCell>
+                                    <TableCell>
+                                      <TextField
+                                        size="small"
+                                        fullWidth
+                                        placeholder="#"
+                                        error={isDupNum}
+                                        helperText={isDupNum ? 'Dup #' : ''}
+                                        value={m.jerseyNumber}
+                                        onChange={(e) =>
+                                          updateMemberField(
+                                            team.id,
+                                            m.id,
+                                            'jerseyNumber',
+                                            e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+                                          )
+                                        }
+                                      />
+                                    </TableCell>
+                                  </>
+                                )}
+                              </TableRow>
+                            );
+                          })}
+                          {!filteredMembers.length && (
+                            <TableRow>
+                              <TableCell colSpan={isEditingTeam ? 5 : 2} align="center" sx={{ py: 2.5 }}>
+                                <Typography variant="body2" color="text.secondary">
+                                  No matching players.
+                                </Typography>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
                 </Paper>
               );
             })}
