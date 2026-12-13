@@ -167,6 +167,7 @@ function App() {
   const [resetOpen, setResetOpen] = useState<boolean>(false);
   const [assignPlayerId, setAssignPlayerId] = useState<string>('');
   const [assignTeamId, setAssignTeamId] = useState<string>(state.teams[0]?.id ?? 'SGS');
+  const [compactView, setCompactView] = useState<boolean>(false);
   const [toast, setToast] = useState<string>('');
 
   useEffect(() => {
@@ -313,13 +314,11 @@ function App() {
 
   function csvCell(v: string | number) {
     const s = String(v ?? '');
-    return /[",
-]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }
 
   function downloadCsv(filename: string, rows: (string | number)[][]) {
-    const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('
-');
+    const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -389,6 +388,21 @@ function App() {
             </Typography>
           </Box>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Button
+              color="inherit"
+              variant={compactView ? 'contained' : 'outlined'}
+              size="small"
+              onClick={() => setCompactView((v) => !v)}
+              sx={{
+                bgcolor: compactView ? '#e7a83e' : 'transparent',
+                color: compactView ? '#17233b' : 'inherit',
+                borderColor: 'rgba(255,255,255,0.35)',
+                fontWeight: compactView ? 800 : 600,
+                '&:hover': { bgcolor: compactView ? '#f0b854' : 'rgba(255,255,255,0.08)' }
+              }}
+            >
+              {compactView ? 'View: Team & Category' : 'Team & Category View'}
+            </Button>
             <Button
               color="inherit"
               variant="outlined"
@@ -505,6 +519,15 @@ function App() {
               />
               <Button
                 size="small"
+                variant={compactView ? 'contained' : 'outlined'}
+                color={compactView ? 'secondary' : 'primary'}
+                onClick={() => setCompactView((v) => !v)}
+                sx={{ whiteSpace: 'nowrap', py: isMobile ? 1 : undefined }}
+              >
+                {compactView ? 'Full Jersey Editor' : 'Team · Player · Category'}
+              </Button>
+              <Button
+                size="small"
                 variant={onlyMissing ? 'contained' : 'outlined'}
                 color={onlyMissing ? 'warning' : 'primary'}
                 onClick={() => setOnlyMissing((v) => !v)}
@@ -571,7 +594,73 @@ function App() {
           )}
         </Paper>
 
-        {/* Team Roster Cards */}
+        {/* Compact View: Team Name, Player & Category Only */}
+        {compactView ? (
+          <Stack spacing={2}>
+            {activeTeams.map((team) => {
+              const q = search.trim().toLowerCase();
+              const filteredMembers = team.members.filter(
+                (m) =>
+                  !q ||
+                  m.name.toLowerCase().includes(q) ||
+                  m.category.toLowerCase().includes(q) ||
+                  team.name.toLowerCase().includes(q)
+              );
+
+              return (
+                <Paper key={team.id} sx={{ p: { xs: 1.75, md: 2.25 }, borderRadius: 3 }}>
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    sx={{ mb: 1.5 }}
+                  >
+                    <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={800}>
+                      {team.name}
+                    </Typography>
+                    <Chip size="small" label={`${filteredMembers.length} Players`} />
+                  </Stack>
+
+                  <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+                    <Table size="small">
+                      <TableHead sx={{ bgcolor: '#f5f7fb' }}>
+                        <TableRow>
+                          <TableCell sx={{ fontWeight: 800 }}>Player</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>Category</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {filteredMembers.map((m) => (
+                          <TableRow key={m.id}>
+                            <TableCell>
+                              <Typography fontWeight={700}>{m.name}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size="small"
+                                variant="outlined"
+                                label={m.isIcon ? 'All-rounder' : m.category}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                        {!filteredMembers.length && (
+                          <TableRow>
+                            <TableCell colSpan={2} align="center" sx={{ py: 2.5 }}>
+                              <Typography variant="body2" color="text.secondary">
+                                No matching players.
+                              </Typography>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Paper>
+              );
+            })}
+          </Stack>
+        ) : (
         <Stack spacing={2.5}>
           {activeTeams.map((team) => {
             const q = search.trim().toLowerCase();
@@ -956,6 +1045,7 @@ function App() {
             );
           })}
         </Stack>
+        )}
       </Container>
 
       <Dialog open={resetOpen} onClose={() => setResetOpen(false)} fullWidth maxWidth="xs">
