@@ -26,7 +26,6 @@ type RosterMember = {
   category: string;
   isIcon?: boolean;
   round?: number;
-  price?: number;
   phone: string;
   jerseyName: string;
   jerseyNumber: string;
@@ -80,7 +79,7 @@ function buildStateFromAuctionJson(raw: any): PortalState {
     const iconMember: RosterMember = {
       id: iconId,
       name: iconName || `${teamName} Icon`,
-      category: savedIcon?.category || 'Team Icon',
+      category: savedIcon?.category && savedIcon.category !== 'Team Icon' ? savedIcon.category : 'All-rounder',
       isIcon: true,
       phone: String(savedIcon?.phone ?? ''),
       jerseyName: String(savedIcon?.jerseyName ?? iconName.toUpperCase()),
@@ -100,7 +99,6 @@ function buildStateFromAuctionJson(raw: any): PortalState {
         category: pCat,
         isIcon: false,
         round: p?.round ?? saved?.round,
-        price: p?.price ?? saved?.price,
         phone: String(saved?.phone ?? p?.phone ?? ''),
         jerseyName: String(saved?.jerseyName ?? p?.jerseyName ?? pName.toUpperCase()),
         jerseyNumber: String(saved?.jerseyNumber ?? p?.jerseyNumber ?? '')
@@ -145,8 +143,6 @@ function buildStateFromAuctionJson(raw: any): PortalState {
     updatedAt: new Date().toISOString()
   };
 }
-
-const money = (n: number) => n.toLocaleString('en-IN');
 
 function App() {
   const [state, setState] = useState<PortalState>(() => {
@@ -262,7 +258,6 @@ function App() {
               category: player.category,
               isIcon: false,
               round: player.round,
-              price: 0,
               phone: '',
               jerseyName: player.name.toUpperCase(),
               jerseyNumber: ''
@@ -316,7 +311,6 @@ function App() {
               round: m.round,
               status: 'sold',
               teamId: t.id,
-              price: m.price ?? 0,
               phone: m.phone,
               jerseyName: m.jerseyName,
               jerseyNumber: m.jerseyNumber
@@ -359,20 +353,15 @@ function App() {
 
   function exportTeamCsv(t: TeamRoster) {
     const rows: (string | number)[][] = [
-      ['Team', t.name, 'Team Owner', t.owner || '-', 'Team Icon', t.icon || '-', 'Total Squad', t.members.length],
-      [],
-      ['Slot', 'Role Tag', 'Player Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey', 'Auction Price (pts)']
+      ['Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey']
     ];
-    t.members.forEach((m, idx) => {
+    t.members.forEach((m) => {
       rows.push([
-        idx + 1,
-        m.isIcon ? 'Team Icon' : 'Squad Player',
         m.name,
-        m.category,
+        m.isIcon ? 'All-rounder' : m.category,
         m.phone,
         m.jerseyName,
-        m.jerseyNumber,
-        m.isIcon ? 'Icon' : m.price ?? 0
+        m.jerseyNumber
       ]);
     });
     downloadCsv(`${t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-jersey-roster.csv`, rows);
@@ -381,22 +370,17 @@ function App() {
 
   function exportAllTeamsCsv() {
     const rows: (string | number)[][] = [
-      ['Team', 'Team Owner', 'Team Icon', 'Slot', 'Role Tag', 'Player Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey', 'Auction Price (pts)']
+      ['Team', 'Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey']
     ];
     state.teams.forEach((t) => {
-      t.members.forEach((m, idx) => {
+      t.members.forEach((m) => {
         rows.push([
           t.name,
-          t.owner,
-          t.icon,
-          idx + 1,
-          m.isIcon ? 'Team Icon' : 'Squad Player',
           m.name,
-          m.category,
+          m.isIcon ? 'All-rounder' : m.category,
           m.phone,
           m.jerseyName,
-          m.jerseyNumber,
-          m.isIcon ? 'Icon' : m.price ?? 0
+          m.jerseyNumber
         ]);
       });
     });
@@ -761,12 +745,7 @@ function App() {
                                   />
                                 )}
                               </Stack>
-                              {!m.isIcon && m.price !== undefined && (
-                                <Typography variant="caption" color="text.secondary">
-                                  {m.round ? `Round ${m.round} · ` : ''}
-                                  {money(m.price)} pts
-                                </Typography>
-                              )}
+
                             </TableCell>
 
                             {/* Category (locked for auction players; editable for Team Icon) */}
@@ -774,12 +753,11 @@ function App() {
                               {m.isIcon ? (
                                 <FormControl size="small" fullWidth>
                                   <Select
-                                    value={m.category}
+                                    value={m.category === 'Team Icon' ? 'All-rounder' : m.category}
                                     onChange={(e) =>
                                       updateMemberField(team.id, m.id, 'category', e.target.value)
                                     }
                                   >
-                                    <MenuItem value="Team Icon">Team Icon</MenuItem>
                                     <MenuItem value="All-rounder">All-rounder</MenuItem>
                                     <MenuItem value="Batsman">Batsman</MenuItem>
                                     <MenuItem value="Bowler">Bowler</MenuItem>
