@@ -54,6 +54,7 @@ type PortalState = {
   updatedAt: string;
 };
 
+const safeStr = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const STORAGE_KEY = 'cricket-team-jersey-portal-v2';
 const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] as const;
 
@@ -158,7 +159,38 @@ function App() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && Array.isArray(parsed.teams)) return parsed;
+        if (parsed && Array.isArray(parsed.teams)) {
+          return {
+            teams: parsed.teams.map((t: any) => ({
+              id: safeStr(t?.id ?? t?.name),
+              name: safeStr(t?.name ?? t?.id),
+              icon: safeStr(t?.icon),
+              points: Number(t?.points ?? 0),
+              members: Array.isArray(t?.members)
+                ? t.members.map((m: any) => ({
+                    id: safeStr(m?.id),
+                    name: safeStr(m?.name),
+                    category: safeStr(m?.category || 'Player'),
+                    isIcon: Boolean(m?.isIcon),
+                    round: m?.round,
+                    phone: safeStr(m?.phone),
+                    jerseyName: safeStr(m?.jerseyName),
+                    jerseyNumber: safeStr(m?.jerseyNumber),
+                    jerseySize: safeStr(m?.jerseySize)
+                  }))
+                : []
+            })),
+            unsold: Array.isArray(parsed.unsold)
+              ? parsed.unsold.map((u: any) => ({
+                  id: safeStr(u?.id),
+                  name: safeStr(u?.name),
+                  category: safeStr(u?.category || 'Player'),
+                  round: u?.round
+                }))
+              : [],
+            updatedAt: safeStr(parsed.updatedAt) || new Date().toISOString()
+          };
+        }
       }
     } catch {
       // fall through to default backup
@@ -195,10 +227,10 @@ function App() {
     state.teams.forEach((t) => {
       t.members.forEach((m) => {
         totalMembers += 1;
-        if (m.phone.trim()) phonesFilled += 1;
-        if (m.jerseyName.trim()) jerseyNamesFilled += 1;
-        if (m.jerseyNumber.trim()) jerseyNumbersFilled += 1;
-        if (m.jerseySize.trim()) jerseySizesFilled += 1;
+        if (safeStr(m.phone).trim()) phonesFilled += 1;
+        if (safeStr(m.jerseyName).trim()) jerseyNamesFilled += 1;
+        if (safeStr(m.jerseyNumber).trim()) jerseyNumbersFilled += 1;
+        if (safeStr(m.jerseySize).trim()) jerseySizesFilled += 1;
       });
     });
     return { totalMembers, phonesFilled, jerseyNamesFilled, jerseyNumbersFilled, jerseySizesFilled };
@@ -612,20 +644,20 @@ function App() {
         {compactView ? (
           <Stack spacing={2}>
             {activeTeams.map((team) => {
-              const q = search.trim().toLowerCase();
+              const q = safeStr(search).trim().toLowerCase();
               const isEditingTeam = !!editingTeams[team.id];
               const canExportTeamCsv = !!completedEditTeams[team.id];
 
               const filteredMembers = team.members.filter(
                 (m) =>
                   !q ||
-                  m.name.toLowerCase().includes(q) ||
-                  m.category.toLowerCase().includes(q) ||
-                  m.phone.toLowerCase().includes(q) ||
-                  m.jerseyName.toLowerCase().includes(q) ||
-                  m.jerseyNumber.toLowerCase().includes(q) ||
-                  m.jerseySize.toLowerCase().includes(q) ||
-                  team.name.toLowerCase().includes(q)
+                  safeStr(m.name).toLowerCase().includes(q) ||
+                  safeStr(m.category).toLowerCase().includes(q) ||
+                  safeStr(m.phone).toLowerCase().includes(q) ||
+                  safeStr(m.jerseyName).toLowerCase().includes(q) ||
+                  safeStr(m.jerseyNumber).toLowerCase().includes(q) ||
+                  safeStr(m.jerseySize).toLowerCase().includes(q) ||
+                  teasafeStr(m.name).toLowerCase().includes(q)
               );
 
 
@@ -894,28 +926,28 @@ function App() {
         ) : (
         <Stack spacing={2.5}>
           {activeTeams.map((team) => {
-            const q = search.trim().toLowerCase();
+            const q = safeStr(search).trim().toLowerCase();
             const filteredMembers = team.members.filter((m) => {
               const matchesSearch =
                 !q ||
-                m.name.toLowerCase().includes(q) ||
-                m.category.toLowerCase().includes(q) ||
-                m.phone.toLowerCase().includes(q) ||
-                m.jerseyName.toLowerCase().includes(q) ||
-                m.jerseyNumber.toLowerCase().includes(q);
+                safeStr(m.name).toLowerCase().includes(q) ||
+                safeStr(m.category).toLowerCase().includes(q) ||
+                safeStr(m.phone).toLowerCase().includes(q) ||
+                safeStr(m.jerseyName).toLowerCase().includes(q) ||
+                safeStr(m.jerseyNumber).toLowerCase().includes(q);
               const isIncomplete =
-                !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim() || !m.jerseySize.trim();
+                !safeStr(m.phone).trim() || !safeStr(m.jerseyName).trim() || !safeStr(m.jerseyNumber).trim() || !safeStr(m.jerseySize).trim();
               return matchesSearch && (!onlyMissing || isIncomplete);
             });
 
             const missingCount = team.members.filter(
-              (m) => !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim() || !m.jerseySize.trim()
+              (m) => !safeStr(m.phone).trim() || !safeStr(m.jerseyName).trim() || !safeStr(m.jerseyNumber).trim() || !safeStr(m.jerseySize).trim()
             ).length;
 
             const duplicateNumbers = new Set<string>();
             const seenNumbers = new Set<string>();
             team.members.forEach((m) => {
-              const num = m.jerseyNumber.trim();
+              const num = safeStr(m.jerseyNumber).trim();
               if (!num) return;
               if (seenNumbers.has(num)) duplicateNumbers.add(num);
               seenNumbers.add(num);
@@ -967,8 +999,8 @@ function App() {
                   <Stack spacing={1.5}>
                     {filteredMembers.map((m) => {
                       const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
-                        m.jerseyNumber.trim() !== '' &&
-                        duplicateNumbers.has(m.jerseyNumber.trim());
+                        safeStr(m.jerseyNumber).trim() !== '' &&
+                        duplicateNumbers.has(safeStr(m.jerseyNumber).trim());
 
                       return (
                         <Card
@@ -1148,8 +1180,8 @@ function App() {
                       <TableBody>
                         {filteredMembers.map((m) => {
                           const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
-                            m.jerseyNumber.trim() !== '' &&
-                            duplicateNumbers.has(m.jerseyNumber.trim());
+                            safeStr(m.jerseyNumber).trim() !== '' &&
+                            duplicateNumbers.has(safeStr(m.jerseyNumber).trim());
 
                           return (
                             <TableRow
