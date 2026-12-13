@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Alert, AppBar, Avatar, Box, Button, Card, CardContent, Chip, Container,
   Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl,
-  Grid, IconButton, InputAdornment, InputLabel, MenuItem, Paper, Select,
+  Grid, InputAdornment, InputLabel, MenuItem, Paper, Select,
   Snackbar, Stack, Tab, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Tabs, TextField, Toolbar, Tooltip, Typography
+  TableHead, TableRow, Tabs, TextField, Toolbar, Tooltip, Typography,
+  useMediaQuery, useTheme
 } from '@mui/material';
 import UploadRoundedIcon from '@mui/icons-material/UploadRounded';
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
@@ -35,7 +36,6 @@ type TeamRoster = {
   id: string;
   name: string;
   icon: string;
-  owner: string;
   points: number;
   members: RosterMember[];
 };
@@ -53,7 +53,7 @@ type PortalState = {
   updatedAt: string;
 };
 
-const STORAGE_KEY = 'cricket-team-jersey-portal-v1';
+const STORAGE_KEY = 'cricket-team-jersey-portal-v2';
 
 function buildStateFromAuctionJson(raw: any): PortalState {
   if (!raw || !Array.isArray(raw.teams) || !Array.isArray(raw.players)) {
@@ -73,13 +73,15 @@ function buildStateFromAuctionJson(raw: any): PortalState {
     const existingMembers: any[] = Array.isArray(t.members) ? t.members : [];
     const existingById = new Map(existingMembers.map((m: any) => [String(m.id), m]));
 
-    // Ensure Team Icon is always included in the roster as Slot 1
     const iconId = `icon-${teamId}`;
     const savedIcon = existingById.get(iconId);
     const iconMember: RosterMember = {
       id: iconId,
       name: iconName || `${teamName} Icon`,
-      category: savedIcon?.category && savedIcon.category !== 'Team Icon' ? savedIcon.category : 'All-rounder',
+      category:
+        savedIcon?.category && savedIcon.category !== 'Team Icon'
+          ? savedIcon.category
+          : 'All-rounder',
       isIcon: true,
       phone: String(savedIcon?.phone ?? ''),
       jerseyName: String(savedIcon?.jerseyName ?? iconName.toUpperCase()),
@@ -105,7 +107,6 @@ function buildStateFromAuctionJson(raw: any): PortalState {
       };
     });
 
-    // Preserve any extra custom-added members if restoring a portal backup
     const extraMembers: RosterMember[] = existingMembers
       .filter((m: any) => !m.isIcon && !playerIds.includes(String(m.id)))
       .map((m: any) => ({
@@ -122,7 +123,6 @@ function buildStateFromAuctionJson(raw: any): PortalState {
       id: teamId,
       name: teamName,
       icon: iconName,
-      owner: String(t.owner ?? ''),
       points: Number(t.points ?? 0),
       members: [iconMember, ...boughtMembers, ...extraMembers]
     };
@@ -145,6 +145,9 @@ function buildStateFromAuctionJson(raw: any): PortalState {
 }
 
 function App() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
   const [state, setState] = useState<PortalState>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -190,32 +193,6 @@ function App() {
     });
     return { totalMembers, phonesFilled, jerseyNamesFilled, jerseyNumbersFilled };
   }, [state.teams]);
-
-  function updateTeamMeta(teamId: string, field: 'owner' | 'icon', value: string) {
-    setState((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      teams: prev.teams.map((t) => {
-        if (t.id !== teamId) return t;
-        const updatedMembers =
-          field === 'icon'
-            ? t.members.map((m) =>
-                m.isIcon
-                  ? {
-                      ...m,
-                      name: value || `${t.name} Icon`,
-                      jerseyName:
-                        !m.jerseyName || m.jerseyName === t.icon.toUpperCase()
-                          ? value.toUpperCase()
-                          : m.jerseyName
-                    }
-                  : m
-              )
-            : t.members;
-        return { ...t, [field]: value, members: updatedMembers };
-      })
-    }));
-  }
 
   function updateMemberField(
     teamId: string,
@@ -295,7 +272,6 @@ function App() {
         id: t.id,
         name: t.name,
         icon: t.icon,
-        owner: t.owner,
         points: t.points,
         players: t.members.filter((m) => !m.isIcon).map((m) => m.id),
         members: t.members
@@ -337,11 +313,13 @@ function App() {
 
   function csvCell(v: string | number) {
     const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",
+]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }
 
   function downloadCsv(filename: string, rows: (string | number)[][]) {
-    const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('
+');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -396,80 +374,82 @@ function App() {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: '#f4f6fa', pb: 6 }}>
+    <Box sx={{ minHeight: '100vh', bgcolor: '#f4f6fa', pb: 6, overflowX: 'hidden' }}>
       <AppBar position="static" elevation={0} sx={{ bgcolor: '#101d35' }}>
-        <Toolbar sx={{ gap: 1.5, py: 1, flexWrap: 'wrap' }}>
-          <Avatar sx={{ bgcolor: '#e7a83e', color: '#17233b', fontWeight: 900 }}>
-            <CheckroomRoundedIcon />
+        <Toolbar sx={{ gap: 1, py: 1.25, flexWrap: 'wrap' }}>
+          <Avatar sx={{ bgcolor: '#e7a83e', color: '#17233b', fontWeight: 900, width: 38, height: 38 }}>
+            <CheckroomRoundedIcon fontSize="small" />
           </Avatar>
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h6" fontWeight={800}>
+          <Box sx={{ flexGrow: 1, minWidth: 180 }}>
+            <Typography variant={isMobile ? 'subtitle1' : 'h6'} fontWeight={800} lineHeight={1.2}>
               TEAM SQUAD &amp; JERSEY PORTAL
             </Typography>
             <Typography variant="caption" sx={{ color: '#bdc8dc' }}>
-              OWNER &amp; TEAM ICON VIEW · ROSTER, PHONE &amp; JERSEY DETAILS
+              PHONE &amp; JERSEY DETAILS
             </Typography>
           </Box>
-          <Button
-            color="inherit"
-            variant="outlined"
-            size="small"
-            startIcon={<UploadRoundedIcon />}
-            onClick={() => document.getElementById('restore-auction-json')?.click()}
-            sx={{ borderColor: 'rgba(255,255,255,0.35)' }}
-          >
-            Restore Backup JSON
-          </Button>
-          <input
-            id="restore-auction-json"
-            hidden
-            type="file"
-            accept="application/json"
-            onChange={handleRestoreJson}
-          />
-          <Button
-            color="inherit"
-            size="small"
-            startIcon={<DownloadRoundedIcon />}
-            onClick={exportAllTeamsCsv}
-          >
-            Export All CSV
-          </Button>
-          <Button
-            color="inherit"
-            size="small"
-            startIcon={<DownloadRoundedIcon />}
-            onClick={exportPortalJson}
-          >
-            Save JSON
-          </Button>
-          <Button
-            color="inherit"
-            size="small"
-            startIcon={<RestartAltRoundedIcon />}
-            onClick={() => setResetOpen(true)}
-          >
-            Reset
-          </Button>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Button
+              color="inherit"
+              variant="outlined"
+              size="small"
+              startIcon={<UploadRoundedIcon />}
+              onClick={() => document.getElementById('restore-auction-json')?.click()}
+              sx={{ borderColor: 'rgba(255,255,255,0.35)' }}
+            >
+              Restore JSON
+            </Button>
+            <input
+              id="restore-auction-json"
+              hidden
+              type="file"
+              accept="application/json"
+              onChange={handleRestoreJson}
+            />
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={<DownloadRoundedIcon />}
+              onClick={exportAllTeamsCsv}
+            >
+              All CSV
+            </Button>
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={<DownloadRoundedIcon />}
+              onClick={exportPortalJson}
+            >
+              Save JSON
+            </Button>
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={<RestartAltRoundedIcon />}
+              onClick={() => setResetOpen(true)}
+            >
+              Reset
+            </Button>
+          </Stack>
         </Toolbar>
       </AppBar>
 
-      <Container maxWidth="xl" sx={{ mt: 3 }}>
+      <Container maxWidth="xl" sx={{ mt: { xs: 2, md: 3 }, px: { xs: 1.5, sm: 2.5, md: 3 } }}>
         {/* Summary KPI Strip */}
-        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid container spacing={{ xs: 1.25, md: 2 }} sx={{ mb: 2 }}>
           {[
-            { label: 'Total Squad Members (incl. Icons)', value: `${stats.totalMembers}` },
-            { label: 'Phone Numbers Filled', value: `${stats.phonesFilled} / ${stats.totalMembers}` },
-            { label: 'Jersey Names Filled', value: `${stats.jerseyNamesFilled} / ${stats.totalMembers}` },
-            { label: 'Jersey Numbers Filled', value: `${stats.jerseyNumbersFilled} / ${stats.totalMembers}` }
+            { label: 'Total Squad Members', value: `${stats.totalMembers}` },
+            { label: 'Phones Filled', value: `${stats.phonesFilled}/${stats.totalMembers}` },
+            { label: 'Jersey Names', value: `${stats.jerseyNamesFilled}/${stats.totalMembers}` },
+            { label: 'Jersey Numbers', value: `${stats.jerseyNumbersFilled}/${stats.totalMembers}` }
           ].map((item) => (
             <Grid item xs={6} md={3} key={item.label}>
-              <Card sx={{ borderRadius: 2.5 }}>
-                <CardContent>
-                  <Typography variant="body2" color="text.secondary">
+              <Card sx={{ borderRadius: 2.5, height: '100%' }}>
+                <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+                  <Typography variant="caption" color="text.secondary" display="block">
                     {item.label}
                   </Typography>
-                  <Typography variant="h4" fontWeight={800} sx={{ mt: 0.5 }}>
+                  <Typography variant={isMobile ? 'h5' : 'h4'} fontWeight={800} sx={{ mt: 0.25 }}>
                     {item.value}
                   </Typography>
                 </CardContent>
@@ -479,24 +459,25 @@ function App() {
         </Grid>
 
         {/* Team Filter Tabs + Search & Unsold Assignment Bar */}
-        <Paper sx={{ p: 2, mb: 2.5, borderRadius: 3 }}>
+        <Paper sx={{ p: { xs: 1.5, md: 2 }, mb: 2.5, borderRadius: 3 }}>
           <Stack
             direction={{ xs: 'column', md: 'row' }}
             justifyContent="space-between"
             alignItems={{ xs: 'stretch', md: 'center' }}
-            gap={2}
+            gap={1.5}
           >
             <Tabs
               value={selectedTeamId}
               onChange={(_, val) => setSelectedTeamId(val)}
               variant="scrollable"
               scrollButtons="auto"
+              allowScrollButtonsMobile
             >
               <Tab
                 value="ALL"
                 icon={<GroupsRoundedIcon fontSize="small" />}
                 iconPosition="start"
-                label={`All Teams (${state.teams.length})`}
+                label={`All (${state.teams.length})`}
               />
               {state.teams.map((t) => (
                 <Tab
@@ -507,10 +488,11 @@ function App() {
               ))}
             </Tabs>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center">
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch">
               <TextField
                 size="small"
-                placeholder="Search player, owner, jersey..."
+                fullWidth={isMobile}
+                placeholder="Search player or jersey..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 InputProps={{
@@ -526,8 +508,9 @@ function App() {
                 variant={onlyMissing ? 'contained' : 'outlined'}
                 color={onlyMissing ? 'warning' : 'primary'}
                 onClick={() => setOnlyMissing((v) => !v)}
+                sx={{ whiteSpace: 'nowrap', py: isMobile ? 1 : undefined }}
               >
-                {onlyMissing ? 'Showing Missing Only' : 'Filter Missing Details'}
+                {onlyMissing ? 'Showing Missing Only' : 'Filter Missing'}
               </Button>
             </Stack>
           </Stack>
@@ -536,17 +519,17 @@ function App() {
             <>
               <Divider sx={{ my: 1.5 }} />
               <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
+                direction={{ xs: 'column', md: 'row' }}
+                alignItems={{ xs: 'stretch', md: 'center' }}
                 justifyContent="space-between"
-                gap={1.5}
+                gap={1.25}
               >
                 <Typography variant="body2" color="text.secondary">
-                  <b>{state.unsold.length} unassigned player(s)</b> from backup JSON (e.g.{' '}
-                  {state.unsold.map((u) => u.name).join(', ')}):
+                  <b>{state.unsold.length} unassigned player(s):</b>{' '}
+                  {state.unsold.map((u) => u.name).join(', ')}
                 </Typography>
-                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                  <FormControl size="small" sx={{ minWidth: 180 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch">
+                  <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 180 } }}>
                     <InputLabel>Unassigned Player</InputLabel>
                     <Select
                       label="Unassigned Player"
@@ -560,7 +543,7 @@ function App() {
                       ))}
                     </Select>
                   </FormControl>
-                  <FormControl size="small" sx={{ minWidth: 130 }}>
+                  <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 130 } }}>
                     <InputLabel>Add to Team</InputLabel>
                     <Select
                       label="Add to Team"
@@ -580,7 +563,7 @@ function App() {
                     startIcon={<PersonAddAlt1RoundedIcon />}
                     onClick={assignUnsoldPlayer}
                   >
-                    Add to Squad
+                    Add
                   </Button>
                 </Stack>
               </Stack>
@@ -589,7 +572,7 @@ function App() {
         </Paper>
 
         {/* Team Roster Cards */}
-        <Stack spacing={3}>
+        <Stack spacing={2.5}>
           {activeTeams.map((team) => {
             const q = search.trim().toLowerCase();
             const filteredMembers = team.members.filter((m) => {
@@ -599,9 +582,7 @@ function App() {
                 m.category.toLowerCase().includes(q) ||
                 m.phone.toLowerCase().includes(q) ||
                 m.jerseyName.toLowerCase().includes(q) ||
-                m.jerseyNumber.toLowerCase().includes(q) ||
-                team.owner.toLowerCase().includes(q) ||
-                team.icon.toLowerCase().includes(q);
+                m.jerseyNumber.toLowerCase().includes(q);
               const isIncomplete =
                 !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim();
               return matchesSearch && (!onlyMissing || isIncomplete);
@@ -621,163 +602,110 @@ function App() {
             });
 
             return (
-              <Paper key={team.id} sx={{ p: 2.5, borderRadius: 3 }}>
-                {/* Team Header: Owner + Icon + Export */}
+              <Paper key={team.id} sx={{ p: { xs: 1.75, md: 2.5 }, borderRadius: 3 }}>
                 <Stack
-                  direction={{ xs: 'column', lg: 'row' }}
+                  direction={{ xs: 'column', sm: 'row' }}
                   justifyContent="space-between"
-                  alignItems={{ xs: 'stretch', lg: 'center' }}
-                  gap={2}
+                  alignItems={{ xs: 'stretch', sm: 'center' }}
+                  gap={1.5}
                   sx={{ mb: 2 }}
                 >
                   <Box>
-                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                      <Typography variant="h5" fontWeight={800}>
+                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                      <Typography variant={isMobile ? 'h6' : 'h5'} fontWeight={800}>
                         {team.name}
                       </Typography>
                       <Chip
                         size="small"
                         color="primary"
-                        label={`${team.members.length} Members (Icon + ${team.members.length - 1} Players)`}
+                        label={`${team.members.length} Members`}
                       />
                       {missingCount === 0 ? (
-                        <Chip size="small" color="success" label="All Jersey & Phone Details Complete" />
+                        <Chip size="small" color="success" label="Complete" />
                       ) : (
-                        <Chip size="small" color="warning" label={`${missingCount} Pending Details`} />
+                        <Chip size="small" color="warning" label={`${missingCount} Pending`} />
                       )}
                       {duplicateNumbers.size > 0 && (
                         <Chip
                           size="small"
                           color="error"
-                          label={`Duplicate Jersey #: ${[...duplicateNumbers].join(', ')}`}
+                          label={`Dup #: ${[...duplicateNumbers].join(', ')}`}
                         />
                       )}
                     </Stack>
-                    <Typography variant="caption" color="text.secondary">
-                      Player Name &amp; Category are locked to the restored auction JSON. Edit Owner, Team Icon, Phone, Name on Jersey, and Jersey Number below.
+                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                      Name &amp; Category are locked to backup JSON. Edit Phone, Jersey Name &amp; Jersey Number.
                     </Typography>
                   </Box>
 
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems="center">
-                    <TextField
-                      size="small"
-                      label="Team Owner"
-                      placeholder="Enter owner name"
-                      value={team.owner}
-                      onChange={(e) => updateTeamMeta(team.id, 'owner', e.target.value)}
-                      sx={{ minWidth: 190 }}
-                    />
-                    <TextField
-                      size="small"
-                      label="Team Icon"
-                      value={team.icon}
-                      onChange={(e) => updateTeamMeta(team.id, 'icon', e.target.value)}
-                      sx={{ minWidth: 190 }}
-                    />
-                    <Button
-                      variant="outlined"
-                      size="medium"
-                      startIcon={<DownloadRoundedIcon />}
-                      onClick={() => exportTeamCsv(team)}
-                    >
-                      Export {team.name} CSV
-                    </Button>
-                  </Stack>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<DownloadRoundedIcon />}
+                    onClick={() => exportTeamCsv(team)}
+                    sx={{ alignSelf: { xs: 'stretch', sm: 'auto' }, py: isMobile ? 1 : undefined }}
+                  >
+                    Export {team.name} CSV
+                  </Button>
                 </Stack>
 
-                <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-                  <Table size="small">
-                    <TableHead sx={{ bgcolor: '#f5f7fb' }}>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 800, width: 64 }}>#</TableCell>
-                        <TableCell sx={{ fontWeight: 800, minWidth: 210 }}>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <span>Name</span>
-                            <Tooltip title="Locked from auction JSON">
-                              <LockRoundedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
-                            </Tooltip>
-                          </Stack>
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 800, minWidth: 140 }}>
-                          <Stack direction="row" spacing={0.5} alignItems="center">
-                            <span>Category</span>
-                            <Tooltip title="Locked from auction JSON">
-                              <LockRoundedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
-                            </Tooltip>
-                          </Stack>
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 800, minWidth: 185 }}>Phone Number</TableCell>
-                        <TableCell sx={{ fontWeight: 800, minWidth: 210 }}>Name on Jersey</TableCell>
-                        <TableCell sx={{ fontWeight: 800, minWidth: 145 }}>Number on Jersey</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {filteredMembers.map((m) => {
-                        const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
-                        const isDupNum =
-                          m.jerseyNumber.trim() !== '' &&
-                          duplicateNumbers.has(m.jerseyNumber.trim());
+                {isMobile ? (
+                  <Stack spacing={1.5}>
+                    {filteredMembers.map((m) => {
+                      const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
+                      const isDupNum =
+                        m.jerseyNumber.trim() !== '' &&
+                        duplicateNumbers.has(m.jerseyNumber.trim());
 
-                        return (
-                          <TableRow
-                            key={m.id}
-                            sx={{
-                              bgcolor: m.isIcon ? '#fffbeb' : 'inherit',
-                              '&:hover': { bgcolor: m.isIcon ? '#fef3c7' : '#f9fafc' }
-                            }}
-                          >
-                            <TableCell>
-                              <Typography variant="body2" fontWeight={700}>
-                                {slotIndex}
-                              </Typography>
-                            </TableCell>
-
-                            {/* Locked Name */}
-                            <TableCell>
-                              <Stack direction="row" spacing={1} alignItems="center">
-                                <Typography fontWeight={700}>{m.name}</Typography>
+                      return (
+                        <Card
+                          key={m.id}
+                          variant="outlined"
+                          sx={{
+                            borderRadius: 2.5,
+                            bgcolor: m.isIcon ? '#fffbeb' : '#ffffff',
+                            borderColor: m.isIcon ? '#fcd34d' : 'divider'
+                          }}
+                        >
+                          <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
+                            <Stack
+                              direction="row"
+                              justifyContent="space-between"
+                              alignItems="flex-start"
+                              gap={1}
+                              sx={{ mb: 1.25 }}
+                            >
+                              <Box>
+                                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                                  #{slotIndex}
+                                </Typography>
+                                <Typography variant="subtitle1" fontWeight={800} lineHeight={1.25}>
+                                  {m.name}
+                                </Typography>
+                              </Box>
+                              <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
                                 {m.isIcon && (
                                   <Chip
                                     size="small"
                                     color="secondary"
                                     icon={<StarRoundedIcon />}
-                                    label="Team Icon"
+                                    label="Icon"
                                   />
                                 )}
-                              </Stack>
-
-                            </TableCell>
-
-                            {/* Category (locked for auction players; editable for Team Icon) */}
-                            <TableCell>
-                              {m.isIcon ? (
-                                <FormControl size="small" fullWidth>
-                                  <Select
-                                    value={m.category === 'Team Icon' ? 'All-rounder' : m.category}
-                                    onChange={(e) =>
-                                      updateMemberField(team.id, m.id, 'category', e.target.value)
-                                    }
-                                  >
-                                    <MenuItem value="All-rounder">All-rounder</MenuItem>
-                                    <MenuItem value="Batsman">Batsman</MenuItem>
-                                    <MenuItem value="Bowler">Bowler</MenuItem>
-                                  </Select>
-                                </FormControl>
-                              ) : (
                                 <Chip
                                   size="small"
                                   variant="outlined"
                                   color={m.category === 'Bowler' ? 'primary' : 'default'}
-                                  label={m.category}
+                                  label={m.isIcon ? 'All-rounder' : m.category}
                                 />
-                              )}
-                            </TableCell>
+                              </Stack>
+                            </Stack>
 
-                            {/* Editable Phone Number */}
-                            <TableCell>
+                            <Stack spacing={1.25}>
                               <TextField
-                                size="small"
+                                size="medium"
                                 fullWidth
+                                label="Phone Number"
                                 placeholder="e.g. 9876543210"
                                 value={m.phone}
                                 onChange={(e) =>
@@ -791,13 +719,11 @@ function App() {
                                   )
                                 }}
                               />
-                            </TableCell>
 
-                            {/* Editable Name on Jersey */}
-                            <TableCell>
                               <TextField
-                                size="small"
+                                size="medium"
                                 fullWidth
+                                label="Name on Jersey"
                                 placeholder="JERSEY NAME"
                                 value={m.jerseyName}
                                 onChange={(e) =>
@@ -816,16 +742,14 @@ function App() {
                                   )
                                 }}
                               />
-                            </TableCell>
 
-                            {/* Editable Number on Jersey */}
-                            <TableCell>
                               <TextField
-                                size="small"
+                                size="medium"
                                 fullWidth
+                                label="Number on Jersey"
                                 placeholder="e.g. 18"
                                 error={isDupNum}
-                                helperText={isDupNum ? 'Duplicate #' : ''}
+                                helperText={isDupNum ? 'Duplicate jersey number in team' : ''}
                                 value={m.jerseyNumber}
                                 onChange={(e) =>
                                   updateMemberField(
@@ -843,34 +767,202 @@ function App() {
                                   )
                                 }}
                               />
+                            </Stack>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+
+                    {!filteredMembers.length && (
+                      <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
+                        <Typography variant="body2" color="text.secondary">
+                          No players match the current filter.
+                        </Typography>
+                      </Paper>
+                    )}
+                  </Stack>
+                ) : (
+                  <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+                    <Table size="small">
+                      <TableHead sx={{ bgcolor: '#f5f7fb' }}>
+                        <TableRow>
+                          <TableCell sx={{ fontWeight: 800, width: 56 }}>#</TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 210 }}>
+                            <Stack direction="row" spacing={0.5} alignItems="center">
+                              <span>Name</span>
+                              <Tooltip title="Locked from auction JSON">
+                                <LockRoundedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                              </Tooltip>
+                            </Stack>
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 145 }}>
+                            <Stack direction="row" spacing={0.5} alignItems="center">
+                              <span>Category</span>
+                              <Tooltip title="Locked from auction JSON">
+                                <LockRoundedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                              </Tooltip>
+                            </Stack>
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 185 }}>Phone Number</TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 210 }}>Name on Jersey</TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 145 }}>Number on Jersey</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {filteredMembers.map((m) => {
+                          const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
+                          const isDupNum =
+                            m.jerseyNumber.trim() !== '' &&
+                            duplicateNumbers.has(m.jerseyNumber.trim());
+
+                          return (
+                            <TableRow
+                              key={m.id}
+                              sx={{
+                                bgcolor: m.isIcon ? '#fffbeb' : 'inherit',
+                                '&:hover': { bgcolor: m.isIcon ? '#fef3c7' : '#f9fafc' }
+                              }}
+                            >
+                              <TableCell>
+                                <Typography variant="body2" fontWeight={700}>
+                                  {slotIndex}
+                                </Typography>
+                              </TableCell>
+
+                              <TableCell>
+                                <Stack direction="row" spacing={1} alignItems="center">
+                                  <Typography fontWeight={700}>{m.name}</Typography>
+                                  {m.isIcon && (
+                                    <Chip
+                                      size="small"
+                                      color="secondary"
+                                      icon={<StarRoundedIcon />}
+                                      label="Icon"
+                                    />
+                                  )}
+                                </Stack>
+                              </TableCell>
+
+                              <TableCell>
+                                {m.isIcon ? (
+                                  <FormControl size="small" fullWidth>
+                                    <Select
+                                      value={m.category === 'Team Icon' ? 'All-rounder' : m.category}
+                                      onChange={(e) =>
+                                        updateMemberField(team.id, m.id, 'category', e.target.value)
+                                      }
+                                    >
+                                      <MenuItem value="All-rounder">All-rounder</MenuItem>
+                                      <MenuItem value="Batsman">Batsman</MenuItem>
+                                      <MenuItem value="Bowler">Bowler</MenuItem>
+                                    </Select>
+                                  </FormControl>
+                                ) : (
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    color={m.category === 'Bowler' ? 'primary' : 'default'}
+                                    label={m.category}
+                                  />
+                                )}
+                              </TableCell>
+
+                              <TableCell>
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  placeholder="e.g. 9876543210"
+                                  value={m.phone}
+                                  onChange={(e) =>
+                                    updateMemberField(team.id, m.id, 'phone', e.target.value)
+                                  }
+                                  InputProps={{
+                                    startAdornment: (
+                                      <InputAdornment position="start">
+                                        <PhoneRoundedIcon fontSize="small" color="action" />
+                                      </InputAdornment>
+                                    )
+                                  }}
+                                />
+                              </TableCell>
+
+                              <TableCell>
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  placeholder="JERSEY NAME"
+                                  value={m.jerseyName}
+                                  onChange={(e) =>
+                                    updateMemberField(
+                                      team.id,
+                                      m.id,
+                                      'jerseyName',
+                                      e.target.value.toUpperCase()
+                                    )
+                                  }
+                                  InputProps={{
+                                    startAdornment: (
+                                      <InputAdornment position="start">
+                                        <BadgeRoundedIcon fontSize="small" color="action" />
+                                      </InputAdornment>
+                                    )
+                                  }}
+                                />
+                              </TableCell>
+
+                              <TableCell>
+                                <TextField
+                                  size="small"
+                                  fullWidth
+                                  placeholder="e.g. 18"
+                                  error={isDupNum}
+                                  helperText={isDupNum ? 'Duplicate #' : ''}
+                                  value={m.jerseyNumber}
+                                  onChange={(e) =>
+                                    updateMemberField(
+                                      team.id,
+                                      m.id,
+                                      'jerseyNumber',
+                                      e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+                                    )
+                                  }
+                                  InputProps={{
+                                    startAdornment: (
+                                      <InputAdornment position="start">
+                                        <TagRoundedIcon fontSize="small" color="action" />
+                                      </InputAdornment>
+                                    )
+                                  }}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+
+                        {!filteredMembers.length && (
+                          <TableRow>
+                            <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+                              <Typography variant="body2" color="text.secondary">
+                                No players match the current filter.
+                              </Typography>
                             </TableCell>
                           </TableRow>
-                        );
-                      })}
-
-                      {!filteredMembers.length && (
-                        <TableRow>
-                          <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-                            <Typography variant="body2" color="text.secondary">
-                              No players match the current filter.
-                            </Typography>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                )}
               </Paper>
             );
           })}
         </Stack>
       </Container>
 
-      <Dialog open={resetOpen} onClose={() => setResetOpen(false)}>
+      <Dialog open={resetOpen} onClose={() => setResetOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Reset roster edits?</DialogTitle>
         <DialogContent>
           <Alert severity="warning">
-            This clears all edited phone numbers, jersey names, jersey numbers, and owner names stored in this browser, restoring the initial auction backup state.
+            This clears all edited phone numbers, jersey names, and jersey numbers stored in this browser, restoring the initial backup state.
           </Alert>
         </DialogContent>
         <DialogActions>
