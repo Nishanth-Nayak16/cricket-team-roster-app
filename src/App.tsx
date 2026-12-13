@@ -739,7 +739,7 @@ function App() {
                                     )
                                   }
                                 />
-<FormControl size="small" fullWidth=true>
+<FormControl size="small" fullWidth>
                                   <InputLabel>Jersey Size</InputLabel>
                                   <Select
                                     label="Jersey Size"
@@ -846,7 +846,7 @@ function App() {
                                       />
                                     </TableCell>
                                     <TableCell>
-<FormControl size="small" fullWidth=true>
+<FormControl size="small" fullWidth>
                                   <InputLabel>Jersey Size</InputLabel>
                                   <Select
                                     label="Jersey Size"
@@ -1084,7 +1084,7 @@ function App() {
                                 }}
                               />
 
-<FormControl size="medium" fullWidth=true>
+<FormControl size="medium" fullWidth>
                                   <InputLabel>Jersey Size</InputLabel>
                                   <Select
                                     label="Jersey Size"
@@ -1279,7 +1279,7 @@ function App() {
                               </TableCell>
 
                               <TableCell>
-<FormControl size="small" fullWidth=true>
+<FormControl size="small" fullWidth>
                                   <InputLabel>Jersey Size</InputLabel>
                                   <Select
                                     label="Jersey Size"
