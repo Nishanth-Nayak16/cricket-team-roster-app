@@ -30,6 +30,7 @@ type RosterMember = {
   phone: string;
   jerseyName: string;
   jerseyNumber: string;
+  jerseySize: string;
 };
 
 type TeamRoster = {
@@ -54,6 +55,7 @@ type PortalState = {
 };
 
 const STORAGE_KEY = 'cricket-team-jersey-portal-v2';
+const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] as const;
 
 function buildStateFromAuctionJson(raw: any): PortalState {
   if (!raw || !Array.isArray(raw.teams) || !Array.isArray(raw.players)) {
@@ -85,7 +87,8 @@ function buildStateFromAuctionJson(raw: any): PortalState {
       isIcon: true,
       phone: String(savedIcon?.phone ?? ''),
       jerseyName: String(savedIcon?.jerseyName ?? iconName.toUpperCase()),
-      jerseyNumber: String(savedIcon?.jerseyNumber ?? '')
+      jerseyNumber: String(savedIcon?.jerseyNumber ?? ''),
+      jerseySize: String(savedIcon?.jerseySize ?? '')
     };
 
     const playerIds: string[] = Array.isArray(t.players) ? t.players.map(String) : [];
@@ -103,7 +106,8 @@ function buildStateFromAuctionJson(raw: any): PortalState {
         round: p?.round ?? saved?.round,
         phone: String(saved?.phone ?? p?.phone ?? ''),
         jerseyName: String(saved?.jerseyName ?? p?.jerseyName ?? pName.toUpperCase()),
-        jerseyNumber: String(saved?.jerseyNumber ?? p?.jerseyNumber ?? '')
+        jerseyNumber: String(saved?.jerseyNumber ?? p?.jerseyNumber ?? ''),
+        jerseySize: String(saved?.jerseySize ?? p?.jerseySize ?? '')
       };
     });
 
@@ -116,7 +120,8 @@ function buildStateFromAuctionJson(raw: any): PortalState {
         isIcon: false,
         phone: String(m.phone ?? ''),
         jerseyName: String(m.jerseyName ?? String(m.name).toUpperCase()),
-        jerseyNumber: String(m.jerseyNumber ?? '')
+        jerseyNumber: String(m.jerseyNumber ?? ''),
+        jerseySize: String(m.jerseySize ?? '')
       }));
 
     return {
@@ -186,21 +191,23 @@ function App() {
     let phonesFilled = 0;
     let jerseyNamesFilled = 0;
     let jerseyNumbersFilled = 0;
+    let jerseySizesFilled = 0;
     state.teams.forEach((t) => {
       t.members.forEach((m) => {
         totalMembers += 1;
         if (m.phone.trim()) phonesFilled += 1;
         if (m.jerseyName.trim()) jerseyNamesFilled += 1;
         if (m.jerseyNumber.trim()) jerseyNumbersFilled += 1;
+        if (m.jerseySize.trim()) jerseySizesFilled += 1;
       });
     });
-    return { totalMembers, phonesFilled, jerseyNamesFilled, jerseyNumbersFilled };
+    return { totalMembers, phonesFilled, jerseyNamesFilled, jerseyNumbersFilled, jerseySizesFilled };
   }, [state.teams]);
 
   function updateMemberField(
     teamId: string,
     memberId: string,
-    field: 'phone' | 'jerseyName' | 'jerseyNumber' | 'category',
+    field: 'phone' | 'jerseyName' | 'jerseyNumber' | 'jerseySize' | 'category',
     value: string
   ) {
     setState((prev) => ({
@@ -240,7 +247,8 @@ function App() {
               round: player.round,
               phone: '',
               jerseyName: player.name.toUpperCase(),
-              jerseyNumber: ''
+              jerseyNumber: '',
+              jerseySize: ''
             }
           ]
         };
@@ -292,7 +300,8 @@ function App() {
               teamId: t.id,
               phone: m.phone,
               jerseyName: m.jerseyName,
-              jerseyNumber: m.jerseyNumber
+              jerseyNumber: m.jerseyNumber,
+              jerseySize: m.jerseySize
             }))
         ),
         ...state.unsold.map((u) => ({
@@ -332,7 +341,7 @@ function App() {
 
   function exportTeamCsv(t: TeamRoster) {
     const rows: (string | number)[][] = [
-      ['Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey']
+      ['Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey', 'Jersey Size']
     ];
     t.members.forEach((m) => {
       rows.push([
@@ -340,7 +349,8 @@ function App() {
         m.isIcon ? 'All-rounder' : m.category,
         m.phone,
         m.jerseyName,
-        m.jerseyNumber
+        m.jerseyNumber,
+        m.jerseySize
       ]);
     });
     downloadCsv(`${t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-jersey-roster.csv`, rows);
@@ -349,7 +359,7 @@ function App() {
 
   function exportAllTeamsCsv() {
     const rows: (string | number)[][] = [
-      ['Team', 'Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey']
+      ['Team', 'Name', 'Category', 'Phone Number', 'Name on Jersey', 'Number on Jersey', 'Jersey Size']
     ];
     state.teams.forEach((t) => {
       t.members.forEach((m) => {
@@ -359,7 +369,8 @@ function App() {
           m.isIcon ? 'All-rounder' : m.category,
           m.phone,
           m.jerseyName,
-          m.jerseyNumber
+          m.jerseyNumber,
+          m.jerseySize
         ]);
       });
     });
@@ -457,9 +468,10 @@ function App() {
             { label: 'Total Squad Members', value: `${stats.totalMembers}` },
             { label: 'Phones Filled', value: `${stats.phonesFilled}/${stats.totalMembers}` },
             { label: 'Jersey Names', value: `${stats.jerseyNamesFilled}/${stats.totalMembers}` },
-            { label: 'Jersey Numbers', value: `${stats.jerseyNumbersFilled}/${stats.totalMembers}` }
+            { label: 'Jersey Numbers', value: `${stats.jerseyNumbersFilled}/${stats.totalMembers}` },
+            { label: 'Jersey Sizes', value: `${stats.jerseySizesFilled}/${stats.totalMembers}` }
           ].map((item) => (
-            <Grid item xs={6} md={3} key={item.label}>
+            <Grid item xs={6} sm={4} md={2.4} key={item.label}>
               <Card sx={{ borderRadius: 2.5, height: '100%' }}>
                 <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
                   <Typography variant="caption" color="text.secondary" display="block">
@@ -602,21 +614,7 @@ function App() {
             {activeTeams.map((team) => {
               const q = search.trim().toLowerCase();
               const isEditingTeam = !!editingTeams[team.id];
-              const allFieldsFilled =
-                team.members.length > 0 &&
-                team.members.every(
-                  (m) =>
-                    m.phone.trim() !== '' &&
-                    m.jerseyName.trim() !== '' &&
-                    m.jerseyNumber.trim() !== ''
-                );
-              const canExportTeamCsv = !!completedEditTeams[team.id] && allFieldsFilled;
-              const missingFieldsCount = team.members.filter(
-                (m) =>
-                  m.phone.trim() === '' ||
-                  m.jerseyName.trim() === '' ||
-                  m.jerseyNumber.trim() === ''
-              ).length;
+              const canExportTeamCsv = !!completedEditTeams[team.id];
 
               const filteredMembers = team.members.filter(
                 (m) =>
@@ -626,33 +624,20 @@ function App() {
                   m.phone.toLowerCase().includes(q) ||
                   m.jerseyName.toLowerCase().includes(q) ||
                   m.jerseyNumber.toLowerCase().includes(q) ||
+                  m.jerseySize.toLowerCase().includes(q) ||
                   team.name.toLowerCase().includes(q)
               );
 
-              const duplicateNumbers = new Set<string>();
-              const seenNumbers = new Set<string>();
-              team.members.forEach((m) => {
-                const num = m.jerseyNumber.trim();
-                if (!num) return;
-                if (seenNumbers.has(num)) duplicateNumbers.add(num);
-                seenNumbers.add(num);
-              });
+
 
               function handleToggleTeamEdit() {
                 if (!isEditingTeam) {
                   setEditingTeams((prev) => ({ ...prev, [team.id]: true }));
                   return;
                 }
-                if (!allFieldsFilled) {
-                  setCompletedEditTeams((prev) => ({ ...prev, [team.id]: false }));
-                  setToast(
-                    `Fill all fields (phone, jersey name & number) for ${team.name} before finishing (${missingFieldsCount} member(s) incomplete).`
-                  );
-                  return;
-                }
                 setEditingTeams((prev) => ({ ...prev, [team.id]: false }));
                 setCompletedEditTeams((prev) => ({ ...prev, [team.id]: true }));
-                setToast(`${team.name} details complete — CSV export unlocked.`);
+                setToast(`${team.name} updated — CSV export ready.`);
               }
 
               return (
@@ -670,9 +655,7 @@ function App() {
                         {team.name}
                       </Typography>
                       <Chip size="small" label={`${filteredMembers.length} Players`} />
-                      {allFieldsFilled && (
-                        <Chip size="small" color="success" variant="outlined" label="All Fields Filled" />
-                      )}
+
                     </Stack>
                     <Stack direction="row" spacing={1} alignItems="center">
                       {canExportTeamCsv && (
@@ -700,10 +683,7 @@ function App() {
                   {isEditingTeam && isMobile ? (
                     <Stack spacing={1.25}>
                       {filteredMembers.map((m) => {
-                        const isDupNum =
-                          m.jerseyNumber.trim() !== '' &&
-                          duplicateNumbers.has(m.jerseyNumber.trim());
-                        return (
+                                                return (
                           <Card key={m.id} variant="outlined" sx={{ borderRadius: 2 }}>
                             <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
                               <Stack
@@ -759,6 +739,30 @@ function App() {
                                     )
                                   }
                                 />
+<FormControl size="small" fullWidth=true>
+                                  <InputLabel>Jersey Size</InputLabel>
+                                  <Select
+                                    label="Jersey Size"
+                                    value={JERSEY_SIZES.includes(m.jerseySize as any) ? m.jerseySize : ''}
+                                    onChange={(e) =>
+                                      updateMemberField(
+                                        team.id,
+                                        m.id,
+                                        'jerseySize',
+                                        String(e.target.value)
+                                      )
+                                    }
+                                  >
+                                    <MenuItem value="">
+                                      <em>Select size</em>
+                                    </MenuItem>
+                                    {JERSEY_SIZES.map((sz) => (
+                                      <MenuItem key={sz} value={sz}>
+                                        {sz}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                </FormControl>
                               </Stack>
                             </CardContent>
                           </Card>
@@ -777,16 +781,14 @@ function App() {
                                 <TableCell sx={{ fontWeight: 800 }}>Phone Number</TableCell>
                                 <TableCell sx={{ fontWeight: 800 }}>Name on Jersey</TableCell>
                                 <TableCell sx={{ fontWeight: 800 }}>Number on Jersey</TableCell>
+                                <TableCell sx={{ fontWeight: 800 }}>Jersey Size</TableCell>
                               </>
                             )}
                           </TableRow>
                         </TableHead>
                         <TableBody>
                           {filteredMembers.map((m) => {
-                            const isDupNum =
-                              m.jerseyNumber.trim() !== '' &&
-                              duplicateNumbers.has(m.jerseyNumber.trim());
-                            return (
+                                                        return (
                               <TableRow key={m.id}>
                                 <TableCell>
                                   <Typography fontWeight={700}>{m.name}</Typography>
@@ -832,8 +834,6 @@ function App() {
                                         size="small"
                                         fullWidth
                                         placeholder="#"
-                                        error={isDupNum}
-                                        helperText={isDupNum ? 'Dup #' : ''}
                                         value={m.jerseyNumber}
                                         onChange={(e) =>
                                           updateMemberField(
@@ -845,6 +845,32 @@ function App() {
                                         }
                                       />
                                     </TableCell>
+                                    <TableCell>
+<FormControl size="small" fullWidth=true>
+                                  <InputLabel>Jersey Size</InputLabel>
+                                  <Select
+                                    label="Jersey Size"
+                                    value={JERSEY_SIZES.includes(m.jerseySize as any) ? m.jerseySize : ''}
+                                    onChange={(e) =>
+                                      updateMemberField(
+                                        team.id,
+                                        m.id,
+                                        'jerseySize',
+                                        String(e.target.value)
+                                      )
+                                    }
+                                  >
+                                    <MenuItem value="">
+                                      <em>Select size</em>
+                                    </MenuItem>
+                                    {JERSEY_SIZES.map((sz) => (
+                                      <MenuItem key={sz} value={sz}>
+                                        {sz}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                </FormControl>
+                                    </TableCell>
                                   </>
                                 )}
                               </TableRow>
@@ -852,7 +878,7 @@ function App() {
                           })}
                           {!filteredMembers.length && (
                             <TableRow>
-                              <TableCell colSpan={isEditingTeam ? 5 : 2} align="center" sx={{ py: 2.5 }}>
+                              <TableCell colSpan={isEditingTeam ? 6 : 2} align="center" sx={{ py: 2.5 }}>
                                 <Typography variant="body2" color="text.secondary">
                                   No matching players.
                                 </Typography>
@@ -880,12 +906,12 @@ function App() {
                 m.jerseyName.toLowerCase().includes(q) ||
                 m.jerseyNumber.toLowerCase().includes(q);
               const isIncomplete =
-                !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim();
+                !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim() || !m.jerseySize.trim();
               return matchesSearch && (!onlyMissing || isIncomplete);
             });
 
             const missingCount = team.members.filter(
-              (m) => !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim()
+              (m) => !m.phone.trim() || !m.jerseyName.trim() || !m.jerseyNumber.trim() || !m.jerseySize.trim()
             ).length;
 
             const duplicateNumbers = new Set<string>();
@@ -921,13 +947,7 @@ function App() {
                       ) : (
                         <Chip size="small" color="warning" label={`${missingCount} Pending`} />
                       )}
-                      {duplicateNumbers.size > 0 && (
-                        <Chip
-                          size="small"
-                          color="error"
-                          label={`Dup #: ${[...duplicateNumbers].join(', ')}`}
-                        />
-                      )}
+
                     </Stack>
                     <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
                       Name &amp; Category are locked to backup JSON. Edit Phone, Jersey Name &amp; Jersey Number.
@@ -1063,6 +1083,31 @@ function App() {
                                   )
                                 }}
                               />
+
+<FormControl size="medium" fullWidth=true>
+                                  <InputLabel>Jersey Size</InputLabel>
+                                  <Select
+                                    label="Jersey Size"
+                                    value={JERSEY_SIZES.includes(m.jerseySize as any) ? m.jerseySize : ''}
+                                    onChange={(e) =>
+                                      updateMemberField(
+                                        team.id,
+                                        m.id,
+                                        'jerseySize',
+                                        String(e.target.value)
+                                      )
+                                    }
+                                  >
+                                    <MenuItem value="">
+                                      <em>Select size</em>
+                                    </MenuItem>
+                                    {JERSEY_SIZES.map((sz) => (
+                                      <MenuItem key={sz} value={sz}>
+                                        {sz}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                </FormControl>
                             </Stack>
                           </CardContent>
                         </Card>
@@ -1102,6 +1147,7 @@ function App() {
                           <TableCell sx={{ fontWeight: 800, minWidth: 185 }}>Phone Number</TableCell>
                           <TableCell sx={{ fontWeight: 800, minWidth: 210 }}>Name on Jersey</TableCell>
                           <TableCell sx={{ fontWeight: 800, minWidth: 145 }}>Number on Jersey</TableCell>
+                          <TableCell sx={{ fontWeight: 800, minWidth: 135 }}>Jersey Size</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -1231,13 +1277,40 @@ function App() {
                                   }}
                                 />
                               </TableCell>
+
+                              <TableCell>
+<FormControl size="small" fullWidth=true>
+                                  <InputLabel>Jersey Size</InputLabel>
+                                  <Select
+                                    label="Jersey Size"
+                                    value={JERSEY_SIZES.includes(m.jerseySize as any) ? m.jerseySize : ''}
+                                    onChange={(e) =>
+                                      updateMemberField(
+                                        team.id,
+                                        m.id,
+                                        'jerseySize',
+                                        String(e.target.value)
+                                      )
+                                    }
+                                  >
+                                    <MenuItem value="">
+                                      <em>Select size</em>
+                                    </MenuItem>
+                                    {JERSEY_SIZES.map((sz) => (
+                                      <MenuItem key={sz} value={sz}>
+                                        {sz}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                </FormControl>
+                              </TableCell>
                             </TableRow>
                           );
                         })}
 
                         {!filteredMembers.length && (
                           <TableRow>
-                            <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
+                            <TableCell colSpan={7} align="center" sx={{ py: 3 }}>
                               <Typography variant="body2" color="text.secondary">
                                 No players match the current filter.
                               </Typography>
