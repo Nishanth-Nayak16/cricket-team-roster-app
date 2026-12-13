@@ -727,8 +727,6 @@ function App() {
                                   size="small"
                                   fullWidth
                                   label="Number on Jersey"
-                                  error={isDupNum}
-                                  helperText={isDupNum ? 'Duplicate #' : ''}
                                   value={m.jerseyNumber}
                                   onChange={(e) =>
                                     updateMemberField(
@@ -969,7 +967,6 @@ function App() {
                   <Stack spacing={1.5}>
                     {filteredMembers.map((m) => {
                       const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
-                      const isDupNum =
                         m.jerseyNumber.trim() !== '' &&
                         duplicateNumbers.has(m.jerseyNumber.trim());
 
@@ -1064,8 +1061,6 @@ function App() {
                                 fullWidth
                                 label="Number on Jersey"
                                 placeholder="e.g. 18"
-                                error={isDupNum}
-                                helperText={isDupNum ? 'Duplicate jersey number in team' : ''}
                                 value={m.jerseyNumber}
                                 onChange={(e) =>
                                   updateMemberField(
@@ -1153,7 +1148,6 @@ function App() {
                       <TableBody>
                         {filteredMembers.map((m) => {
                           const slotIndex = team.members.findIndex((x) => x.id === m.id) + 1;
-                          const isDupNum =
                             m.jerseyNumber.trim() !== '' &&
                             duplicateNumbers.has(m.jerseyNumber.trim());
 
@@ -1257,8 +1251,6 @@ function App() {
                                   size="small"
                                   fullWidth
                                   placeholder="e.g. 18"
-                                  error={isDupNum}
-                                  helperText={isDupNum ? 'Duplicate #' : ''}
                                   value={m.jerseyNumber}
                                   onChange={(e) =>
                                     updateMemberField(
