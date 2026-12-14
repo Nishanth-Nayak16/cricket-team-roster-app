@@ -55,7 +55,7 @@ type PortalState = {
 };
 
 const safeStr = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
-const STORAGE_KEY = 'cricket-team-jersey-portal-v2';
+const STORAGE_KEY = 'cricket-team-jersey-portal-v3';
 const JERSEY_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'] as const;
 
 function buildStateFromAuctionJson(raw: any): PortalState {

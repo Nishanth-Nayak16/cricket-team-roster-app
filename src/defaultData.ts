@@ -14,8 +14,8 @@ export const defaultBackupData = {
         "p27",
         "p35",
         "p39",
-        "p43",
-        "p50"
+        "p50",
+        "p51"
       ]
     },
     {
@@ -69,7 +69,8 @@ export const defaultBackupData = {
         "p31",
         "p36",
         "p41",
-        "p46"
+        "p46",
+        "p43"
       ]
     },
     {
@@ -519,7 +520,7 @@ export const defaultBackupData = {
       "strength": "Next List",
       "round": 9,
       "status": "sold",
-      "teamId": "SGS",
+      "teamId": "TGS",
       "price": 1000
     },
     {
@@ -598,7 +599,8 @@ export const defaultBackupData = {
       "category": "Batsman",
       "strength": "Next List",
       "round": 10,
-      "status": "available"
+      "status": "sold",
+      "teamId": "SGS"
     }
   ],
   "sales": [
@@ -983,7 +985,7 @@ export const defaultBackupData = {
     {
       "id": "6e32db15-03ca-4f81-bedf-f9a12683dd85",
       "playerId": "p43",
-      "teamId": "SGS",
+      "teamId": "TGS",
       "price": 1000,
       "round": 9,
       "manual": false,
